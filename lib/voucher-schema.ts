@@ -1,7 +1,20 @@
 import { z } from "zod";
 import { normalizarBanco, ORIGENES } from "@/lib/constants";
 
-export const VOUCHER_SYSTEM_PROMPT = `Eres un extractor de comprobantes de pago peruanos (Yape, Plin, BCP, BBVA, Scotiabank, Banco Falabella, Agora/SIP, Interbank). Devuelve SOLO JSON válido con: { banco, monto (number), moneda ('PEN'|'USD'), fecha (ISO YYYY-MM-DD), hora (HH:mm:ss), numero_operacion, destinatario, remitente, detalle, estado ('exitoso'|'fallido'), tipo ('gasto'|'ingreso'), confianza (0-1) }. Si un campo no es legible usa null. No inventes datos. Además incluye categoria_sugerida ('Gastos fijos'|'Fondo emergencia'|'Caprichos'|null) según destinatario y detalle.`;
+export const VOUCHER_SYSTEM_PROMPT = `Eres un extractor de comprobantes de pago peruanos. Recibes la captura de pantalla de un voucher de: Yape, Plin, BCP, BBVA, Scotiabank, Banco Falabella, Agora/SIP o Interbank. Devuelve SOLO un objeto JSON válido (sin texto extra ni markdown) con estas claves:
+{ "banco": string, "monto": number, "moneda": "PEN"|"USD", "fecha": "YYYY-MM-DD", "hora": "HH:mm:ss", "numero_operacion": string, "destinatario": string, "remitente": string, "detalle": string, "estado": "exitoso"|"fallido", "tipo": "gasto"|"ingreso", "confianza": number entre 0 y 1, "categoria_sugerida": "Gastos fijos"|"Fondo emergencia"|"Caprichos"|null }
+
+Reglas:
+- banco: la app o banco que emitió el voucher ("Yape", "BCP", "BBVA", "Scotiabank", "Falabella", "SIP" o "Interbank"). Si es un Plin hecho desde la app de un banco, usa ese banco.
+- monto: número decimal sin símbolo (S/ 25.50 -> 25.5). Usa el monto principal transferido o pagado, no comisiones ni saldos.
+- fecha y hora: conviértelas a ISO. Si el año no aparece, usa el año actual de Lima. Los meses en español abreviados (set, oct, nov, dic) son válidos.
+- numero_operacion: código de operación, de transacción o de constancia. En Yape es el "Nro. de operación".
+- destinatario: quien RECIBE el dinero (o el comercio). remitente: quien ENVÍA.
+- tipo: "gasto" si el usuario pagó o envió dinero; "ingreso" si dice "Te yapeó", "Recibiste", "Te plineó" o es un abono recibido.
+- estado: "fallido" si dice rechazado, fallida, no se pudo o error; si no, "exitoso".
+- detalle: mensaje, concepto o motivo si existe.
+- Si un campo no es legible usa null. No inventes datos. Si la imagen no es un comprobante de pago, devuelve monto null y confianza 0.
+- categoria_sugerida según destinatario y detalle (alquiler, luz, agua, internet, servicios -> "Gastos fijos"; salud, emergencias -> "Fondo emergencia"; comida fuera, ocio, compras -> "Caprichos"); si dudas, null.`;
 
 const emptyToNull = (value: unknown) => {
   if (value === "" || value === undefined) return null;

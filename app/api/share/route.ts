@@ -7,7 +7,7 @@ import type { Categoria } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 60; // en plan Hobby de Vercel baja a 10s si no tienes Fluid Compute
 
 function redirectTo(request: Request, params: Record<string, string>) {
   const url = new URL("/", request.url);
@@ -56,11 +56,17 @@ export async function POST(request: Request) {
   });
   const voucher = extraction.voucher;
 
-  if (voucher?.estado === "fallido") {
+  if (!voucher || voucher.monto == null) {
+    const motivo = extraction.error ?? "No se detectó el monto en la imagen";
+    console.error("[api/share] no se pudo leer el voucher:", motivo);
+    return redirectTo(request, { error: "lectura", motivo: motivo.slice(0, 160) });
+  }
+
+  if (voucher.estado === "fallido") {
     return redirectTo(request, { error: "fallido" });
   }
 
-  if (voucher?.tipo === "ingreso") {
+  if (voucher.tipo === "ingreso") {
     return redirectTo(request, {
       proponer_ingreso: "1",
       monto: voucher.monto != null ? String(voucher.monto) : "",
@@ -90,7 +96,7 @@ export async function POST(request: Request) {
     fecha: voucher?.fecha ?? null,
     hora: voucher?.hora ?? null,
     categoria: decision.categoria,
-    detalle: voucher?.detalle ?? null,
+    detalle: voucher?.detalle || voucher?.destinatario || voucher?.remitente || null,
     banco: voucher?.banco ?? null,
     monto: voucher?.monto ?? null,
     moneda: voucher?.moneda ?? "PEN",
